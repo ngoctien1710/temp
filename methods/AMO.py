@@ -9,10 +9,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 from sentence_transformers import SentenceTransformer, util
 import re
 from methods.Tools import Tools
-<<<<<<< HEAD
-=======
 import math
->>>>>>> a540a6f (EM 30.8, F1 44.13)
 class AMO:
     def __init__(self, model):
         self.model = model
@@ -39,21 +36,10 @@ class AMO:
         sim_matrix = cosine_similarity(new_embeds[unique_indices], old_embeds)
         return [unique_new_queries[i] for i in range(len(unique_new_queries)) if np.max(sim_matrix[i]) < threshold]
     
-<<<<<<< HEAD
-    def summarize_tool_results(self, queries: List[str], observations: List[str], k=2) -> List[dict]:
-        """
-        Xử lý hàng loạt List[Query] và List[Obs] để trích xuất Graph Facts.
-        """
-        if len(queries) != len(observations):
-            raise ValueError("Length mismatch!")
-
-        # Bước 1: Thu thập tất cả raw_output từ LLM (vẫn phải chạy vòng lặp vì LLM gọi từng query)
-=======
     def summarize_tool_results(self, queries: List[str], observations: List[str], top_k=2) -> List[dict]:
         if len(queries) != len(observations):
             raise ValueError("Length mismatch!")
 
->>>>>>> a540a6f (EM 30.8, F1 44.13)
         raw_outputs = []
         for query, obs in zip(queries, observations):
             if not obs or len(obs.strip()) < 10:
@@ -61,40 +47,15 @@ class AMO:
                 continue
             
             prompt = build_amo_summary_prompt(query, obs)
-<<<<<<< HEAD
-            # Giả sử self.model.generate trả về dict có key "response"
             resp = self.model.generate(prompt, temperature=0.1)["response"]
             raw_outputs.append(resp)
 
-        # Bước 2: Xử lý hậu kỳ (Parse + Deduplicate + k-hop) cho từng kết quả
-=======
-            resp = self.model.generate(prompt, temperature=0.1)["response"]
-            raw_outputs.append(resp)
-
->>>>>>> a540a6f (EM 30.8, F1 44.13)
         final_results = []
         for i, raw_output in enumerate(raw_outputs):
             if raw_output is None:
                 final_results.append({"graph_facts": []})
                 continue
 
-<<<<<<< HEAD
-            # Gọi hàm parse anh em mình đã chốt (nên tích hợp batch embed bên trong hàm này nếu được)
-            all_triplets = self.parse_and_deduplicate(raw_output, self.embed_model)
-            
-            # Lấy seed dựa trên query tương ứng
-            seeds = self.extract_seeds_from_query(queries[i], all_triplets, self.embed_model)
-            
-            # Duyệt k-hop
-            sub_graph = self.expand_graph_k_hop(seeds, all_triplets, k=k)
-            
-            if not sub_graph and all_triplets:
-                sub_graph = all_triplets[:3] 
-            # -----------------------------------------------
-
-            final_results.append({
-                "graph_facts": sub_graph
-=======
             # 1. Parse & Deduplicate
             all_triplets = self.parse_and_deduplicate(raw_output, self.embed_model)
             
@@ -115,7 +76,6 @@ class AMO:
 
             final_results.append({
                 "graph_facts": final_sub_graph 
->>>>>>> a540a6f (EM 30.8, F1 44.13)
             })
 
         return final_results
@@ -197,11 +157,7 @@ class AMO:
                 
         return [raw_triplets[i] for i in unique_indices]
     
-<<<<<<< HEAD
-    def extract_seeds_from_query(self, query, triplets, embed_model, threshold=0.85):
-=======
     def extract_seeds_from_query(self, query, triplets, embed_model, threshold=0.9):
->>>>>>> a540a6f (EM 30.8, F1 44.13)
         all_nodes = set()
         for s, r, o in triplets:
             all_nodes.add(s); all_nodes.add(o)
@@ -229,8 +185,6 @@ class AMO:
                         
         return list(seeds)
     
-<<<<<<< HEAD
-=======
     def rerank_triplets(self, query: str, triplets: List[tuple], top_k=5):
         if not triplets: return []
         
@@ -251,7 +205,6 @@ class AMO:
         
         # Trả về list các triplet đã được lọc
         return [t for t, s in scored_triplets[:top_k]]
->>>>>>> a540a6f (EM 30.8, F1 44.13)
 
     def expand_graph_k_hop(self, seeds, all_triplets, k=2):
         """
@@ -330,41 +283,11 @@ class AMO:
 
         return observations
 
-    def compute_confidence_score(self, logprobs: list, entropy: list, theta: float = 1e-8) -> float:
-<<<<<<< HEAD
-        if not logprobs or not entropy:
-            return 0.0
-    
-        avg_logprob = sum(logprobs) / len(logprobs)
-        avg_entropy = sum(entropy) / len(entropy)
-        
-        # Cách 1: Dùng xác suất thực (Dễ đặt ngưỡng từ 0 đến +vô cùng) 
-        # confidence = torch.exp(torch.tensor(avg_logprob)).item()
-        # return confidence / (avg_entropy + theta)
-
-        # Cách 2: Dùng hiệu số (Đơn giản, tính toán nhanh)
-        return avg_logprob - avg_entropy
-=======
-        
-        avg_logprob = sum(logprobs) / len(logprobs)
-        avg_entropy = sum(entropy) / len(entropy)
-        
-        # Chuyển logprob về xác suất thực (0.0 đến 1.0)
-        prob = math.exp(avg_logprob) 
-        
-        # Score = Xác suất / (Entropy + nhiễu)
-        # Score càng cao (>1) -> Cực kỳ tự tin
-        # Score thấp (<0.5) -> Đang lú, cần thêm thông tin (Retrieval)
-        return prob / (avg_entropy + theta)
->>>>>>> a540a6f (EM 30.8, F1 44.13)
-
     def inference(self, question: str, qid: str) -> Dict:
         feedback = None
         self.tools.set_qid(qid)
         current_step = 0
         run_history = {}
-        thougt_logprobs = []    
-        thought_entropy = []
         redundancy_streak = 0 
         SATURATED = False
         should_summarize_now = False # Cờ này để ép LLM tóm tắt lại history nếu nó bị lạc hướng hoặc đi vào vòng lặp
@@ -379,14 +302,8 @@ class AMO:
                 response = response["response"]
             else:
                 prompt = build_amo_prompt(question, history=run_history, feedback=feedback, FORCE_SUMMARIZE=should_summarize_now)
-<<<<<<< HEAD
                 output = self.model.generate(prompt, temperature=0.3)
-=======
-                output = self.model.generate(prompt, temperature=0.3, use_logprob=True, use_entropy=True)
->>>>>>> a540a6f (EM 30.8, F1 44.13)
                 response = output["response"]
-                thougt_logprobs = output.get("thought_logprobs", [])
-                thought_entropy = output.get("thought_entropy", [])
             should_summarize_now = False # Reset cờ sau khi dùng prompt có ép tóm tắt, cho phép LLM tự do hơn ở bước tiếp theo nếu không bị bão hòa
             #print(f"LLM Response at step {current_step}:\n{response}\n")
             parsed = self.parse_llm_output_with_thought(response)
@@ -421,13 +338,6 @@ class AMO:
                 run_history[current_step]["queries"] = new_queries
 
                 if not new_queries :
-<<<<<<< HEAD
-                    if self.compute_confidence_score(logprobs=thougt_logprobs, entropy=thought_entropy) <= 1 and current_step > 0:
-=======
-                    #print(self.compute_confidence_score(logprobs=thougt_logprobs, entropy=thought_entropy))
-                    if self.compute_confidence_score(logprobs=thougt_logprobs, entropy=thought_entropy) >= 1 and current_step > 0:
->>>>>>> a540a6f (EM 30.8, F1 44.13)
-                        SATURATED = True
                     should_summarize_now = True # Nếu không có query mới nào được generate, ép LLM tóm tắt lại history để tìm manh mối mới
                     redundancy_streak += 1
                     feedback = f"Duplicate Detected. You've searched for {parsed['items']} before. Pivot or conclude."
